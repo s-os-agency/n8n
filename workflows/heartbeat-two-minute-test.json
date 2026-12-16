@@ -1,5 +1,5 @@
 {
-  "name": "Heartbeat - 2 minute dry-run test",
+  "name": "Heartbeat - 2 minute live test",
   "nodes": [
     {
       "parameters": {
@@ -29,13 +29,13 @@
         "nodeCredentialType": "githubApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\"ref\":\"main\",\"inputs\":{\"dry_run\":\"true\",\"force_marker\":\"false\"}}",
+        "jsonBody": "{\"ref\":\"main\",\"inputs\":{\"dry_run\":\"false\",\"force_marker\":\"false\"}}",
         "options": {
           "timeout": 15000
         }
       },
       "id": "b238da28-5c9d-4a39-8d20-1a2f9e680002",
-      "name": "Dispatch Heartbeat dry run",
+      "name": "Dispatch Heartbeat live",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -49,7 +49,7 @@
       "main": [
         [
           {
-            "node": "Dispatch Heartbeat dry run",
+            "node": "Dispatch Heartbeat live",
             "type": "main",
             "index": 0
           }
