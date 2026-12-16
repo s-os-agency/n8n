@@ -1,55 +1,184 @@
 {
-  "name": "Heartbeat - 5 minute live test",
+  "name": "Heartbeat recovery engine",
   "nodes": [
     {
+      "name": "Every 2 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
       "parameters": {
         "rule": {
           "interval": [
             {
               "field": "minutes",
-              "minutesInterval": 5
+              "minutesInterval": 2
             }
           ]
         }
       },
-      "id": "b238da28-5c9d-4a39-8d20-1a2f9e680001",
-      "name": "Every 5 minutes",
-      "type": "n8n-nodes-base.scheduleTrigger",
+      "id": "b238da28-5c9d-4a39-8d20-000000000001",
       "typeVersion": 1.2,
       "position": [
-        0,
+        260,
         0
       ]
     },
     {
+      "name": "Repository scope",
+      "type": "n8n-nodes-base.code",
       "parameters": {
-        "method": "POST",
-        "url": "https://api.github.com/repos/s-os-agency/n8n/actions/workflows/zero-token-heartbeat.yml/dispatches",
+        "jsCode": "const repositories = []; return repositories.filter(r => /^s-os-agency\\/[A-Za-z0-9_.-]+$/.test(r)).map(repo => ({json:{repo}}));"
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000002",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "name": "List scheduled failures",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/'+$json.repo+'/actions/runs?status=failure&event=schedule&per_page=20' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "githubApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "{\"ref\":\"main\",\"inputs\":{\"dry_run\":\"false\",\"force_marker\":\"false\"}}",
         "options": {
           "timeout": 15000
         }
       },
-      "id": "b238da28-5c9d-4a39-8d20-1a2f9e680002",
-      "name": "Dispatch Heartbeat live",
-      "type": "n8n-nodes-base.httpRequest",
+      "id": "b238da28-5c9d-4a39-8d20-000000000003",
       "typeVersion": 4.2,
       "position": [
-        260,
+        780,
+        0
+      ]
+    },
+    {
+      "name": "Recent first attempts",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item,i)=>(item.json.workflow_runs||[]).filter(r=>r.run_attempt===1 && Date.now()-Date.parse(r.updated_at)<900000 && Date.now()>=Date.parse(r.updated_at)).map(r=>({json:{repo:$('Repository scope').all()[i].json.repo,run:r.id}})));"
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000004",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "name": "Inspect jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/'+$json.repo+'/actions/runs/'+$json.run+'/jobs?per_page=100' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000005",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        0
+      ]
+    },
+    {
+      "name": "Eligible recovery",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item,i)=>item.json.jobs?.some(j=>j.conclusion==='failure' && Array.isArray(j.steps) && j.steps.length===0)?[{json:$('Recent first attempts').all()[i].json}]:[]);"
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000006",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ]
+    },
+    {
+      "name": "Recover failed jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/'+$json.repo+'/actions/runs/'+$json.run+'/rerun-failed-jobs' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000007",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
         0
       ]
     }
   ],
   "connections": {
-    "Every 5 minutes": {
+    "Every 2 minutes": {
       "main": [
         [
           {
-            "node": "Dispatch Heartbeat live",
+            "node": "Repository scope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repository scope": {
+      "main": [
+        [
+          {
+            "node": "List scheduled failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List scheduled failures": {
+      "main": [
+        [
+          {
+            "node": "Recent first attempts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recent first attempts": {
+      "main": [
+        [
+          {
+            "node": "Inspect jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect jobs": {
+      "main": [
+        [
+          {
+            "node": "Eligible recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligible recovery": {
+      "main": [
+        [
+          {
+            "node": "Recover failed jobs",
             "type": "main",
             "index": 0
           }
@@ -57,7 +186,7 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1"
   },
