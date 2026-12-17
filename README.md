@@ -6,8 +6,8 @@ recovering an existing instance; the running production version is unverified.
 
 
 [![Stack](https://img.shields.io/badge/part%20of-Operator%20Stack-0f766e)](docs/ECOSYSTEM.md)
-[![Pairs with](https://img.shields.io/badge/control%20plane-S--OS-blue)](https://github.com/saifsoub/S-OS)
-[![Cockpit](https://img.shields.io/badge/cockpit-AgentEmpire-purple)](https://github.com/saifsoub/AgentEmpire)
+[![Pairs with](https://img.shields.io/badge/control%20plane-S--OS-blue)](https://github.com/s-os-agency/S-OS)
+[![Cockpit](https://img.shields.io/badge/cockpit-AgentEmpire-purple)](https://github.com/s-os-agency/AgentEmpire)
 [![Live host](https://img.shields.io/badge/live-GCP%2034.139.100.169-green)](DEPLOY_TO_GCP.md)
 
 **Canonical deployment: GCP VM** at 34.139.100.169 (Tailscale 100.86.90.80).
@@ -18,9 +18,9 @@ Part of the **Operator Stack** — see [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md):
 
 | Repo | Role |
 |------|------|
-| [S-OS](https://github.com/saifsoub/S-OS) | Control plane (gateway, registry, schemas) |
+| [S-OS](https://github.com/s-os-agency/S-OS) | Control plane (gateway, registry, schemas) |
 | **n8n** (this repo) | Workflow engine + ops runbooks |
-| [AgentEmpire](https://github.com/saifsoub/AgentEmpire) | Operator dashboard UI |
+| [AgentEmpire](https://github.com/s-os-agency/AgentEmpire) | Operator dashboard UI |
 
 Import kernel workflows from **S-OS** into this n8n instance after the stack is up.
 
