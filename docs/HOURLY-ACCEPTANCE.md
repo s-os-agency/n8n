@@ -6,8 +6,8 @@ write-back. Repository tests and gateway responses are preflight evidence only.
 ## Canonical path
 
 Import `workflows/s-orchestrator-hourly.json`. PR #4's bounded routing, decisions,
-archive, silent hold, audit and source-row linking use main's S-OS invocation
-transport. `orchestrator-hourly-invoke.json` and the PR-only
+archive, silent hold, outcome recording and source-row linking use main's S-OS
+invocation transport. `orchestrator-hourly-invoke.json` and the PR-only
 `assistant-control-hourly-follow-up.json` are superseded. Inventory and deactivate
 existing runtime copies before enabling the canonical workflow; deleting a source
 file does not deactivate an imported workflow. Preserve execution history.
@@ -15,6 +15,11 @@ file does not deactivate an imported workflow. Preserve execution history.
 Select at most five rows in priority order. Obsolete/cancelled rows now reach
 archive; sorted rows retain n8n item links. Failed/unverified delivery writes
 `delivery_failed` and requires reconciliation before retrying the same revision.
+
+Each run also moves the source row Status, so the sheet shows the live operation
+rather than only a record: `In Progress` after an accepted dispatch, `Blocked`
+while a decision is pending or a delivery failed, `Archived` when obsolete, and
+unchanged for a silent hold.
 
 Execute requires Authorized=yes, Approval Status=approved, a nonempty Approval
 Reference, and a parseable Updated At revision. Add the two approval columns
@@ -68,7 +73,7 @@ HTTP 2xx alone is insufficient. Executor response contract:
 Accepted proves dispatch, not completion; completed requires a final worker
 receipt. The decision sink must return ok:true and a safe receipt ID bound to
 taskId/runId. Raw bodies, tokens and transport-error messages are excluded from
-the eight audit cells. There are no automatic transport retries.
+the eight activity cells. There are no automatic transport retries.
 
 ## Controlled acceptance
 

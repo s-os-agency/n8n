@@ -110,6 +110,30 @@ jobs:
             gh api -X PUT "repos/$REPO/actions/workflows/$id/enable" >/dev/null && echo "enabled $id" || echo "could not enable $id"
           done
 
+      - name: Recover transient scheduled failures (API, no commit)
+        id: recover
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          # Only scheduled first attempts whose failed job has no steps: a runner that never started.
+          # Everything else stays a finding for the escalation step.
+          RECOVERED=0
+          while read -r run; do
+            [[ -n "$run" ]] || continue
+            EMPTY=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "failure" and (.steps | length) == 0)] | length' 2>/dev/null || echo 0)
+            if [[ "$EMPTY" =~ ^[1-9] ]]; then
+              gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" >/dev/null \
+                && RECOVERED=$((RECOVERED + 1)) || echo "could not rerun $run"
+            fi
+          done < <(gh api "repos/$REPO/actions/runs?status=failure&event=schedule&per_page=20" \
+            --jq '.workflow_runs[] | select(.name != "Zero-Token Heartbeat") | select(.run_attempt == 1) | select((.updated_at | fromdateiso8601) > (now - 86400)) | .id' 2>/dev/null || true)
+          echo "recovered=$RECOVERED" >> "$GITHUB_OUTPUT"
+          echo "recovered $RECOVERED scheduled run(s)"
+
       - name: Liveness marker (opt-in fallback)
         if: inputs.force_marker == true && inputs.dry_run != true
         env:
@@ -149,11 +173,13 @@ jobs:
         env:
           SIGNAL: ${{ steps.gate.outputs.signal }}
           DAYS: ${{ steps.gate.outputs.days_since }}
+          RECOVERED: ${{ steps.recover.outputs.recovered }}
         run: |
           {
             echo "### Zero-Token Heartbeat"
             echo "| Metric | Value |"; echo "|---|---|"
             echo "| Days since last commit | ${DAYS:-?} |"
             echo "| Signal | \`${SIGNAL:-none}\` |"
+            echo "| Recovered scheduled runs | ${RECOVERED:-0} |"
             echo "| Token cost | **0** |"
           } >> "$GITHUB_STEP_SUMMARY"

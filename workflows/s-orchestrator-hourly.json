@@ -308,7 +308,7 @@
         "options": {}
       },
       "id": "audit",
-      "name": "Append Redacted Audit Evidence",
+      "name": "Record Operative Outcome",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
       "position": [
@@ -342,7 +342,7 @@
             "Execution Owner": "={{ $('Assign Owner and Decide').item.json._followUp.owner }}",
             "Last Follow-up": "={{ $now.toISO() }}",
             "Follow-up Disposition": "={{ $('Verify Delivery Receipt').item.json._delivery.disposition }}",
-            "Status": "={{ $('Assign Owner and Decide').item.json._followUp.disposition === 'archive' ? 'Archived' : $('Assign Owner and Decide').item.json.Status }}",
+            "Status": "={{ $('Verify Delivery Receipt').item.json._delivery.status }}",
             "Evidence Link": "={{ $execution.url }}"
           },
           "matchingColumns": [
@@ -352,7 +352,7 @@
         "options": {}
       },
       "id": "link-evidence",
-      "name": "Link Evidence to Assistant Control",
+      "name": "Link Outcome to Assistant Control",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
       "position": [
@@ -377,7 +377,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const source = $('Assign Owner and Decide').item.json;\nconst f = source._followUp;\nconst body = $json.body || {};\nconst receipt = body.receipt || {};\nconst httpOK = Number($json.statusCode) >= 200 && Number($json.statusCode) < 300;\nconst local = f.disposition === 'archive' || f.disposition === 'hold';\nconst bound = httpOK && body.ok === true && receipt.taskId === f.taskId && String(receipt.runId) === String(f.runId) && typeof receipt.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(receipt.id);\nconst accepted = local || (bound && (f.disposition !== 'execute' || (receipt.idempotency_key === f.idempotencyKey && receipt.approval_reference === f.approvalReference && ['accepted','completed'].includes(receipt.status))));\nreturn {json:{...source, _delivery:{accepted, disposition: accepted ? f.disposition : 'delivery_failed', outcome: local ? (f.disposition === 'archive' ? 'Archived' : 'Held silently') : accepted ? 'Receipt ' + receipt.id : 'Delivery unverified; reconcile before retry', receiptId: accepted && !local ? receipt.id : null}}};"
+        "jsCode": "const source = $('Assign Owner and Decide').item.json;\nconst f = source._followUp;\nconst body = $json.body || {};\nconst receipt = body.receipt || {};\nconst httpOK = Number($json.statusCode) >= 200 && Number($json.statusCode) < 300;\nconst local = f.disposition === 'archive' || f.disposition === 'hold';\nconst bound = httpOK && body.ok === true && receipt.taskId === f.taskId && String(receipt.runId) === String(f.runId) && typeof receipt.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(receipt.id);\nconst accepted = local || (bound && (f.disposition !== 'execute' || (receipt.idempotency_key === f.idempotencyKey && receipt.approval_reference === f.approvalReference && ['accepted','completed'].includes(receipt.status))));\nconst nextStatus = !accepted ? 'Blocked' : f.disposition === 'execute' ? 'In Progress' : f.disposition === 'escalate' ? 'Blocked' : f.disposition === 'archive' ? 'Archived' : String(source.Status ?? source.status ?? '').trim();\nreturn {json:{...source, _delivery:{accepted, disposition: accepted ? f.disposition : 'delivery_failed', outcome: local ? (f.disposition === 'archive' ? 'Archived' : 'Held silently') : accepted ? 'Receipt ' + receipt.id : 'Delivery unverified; reconcile before retry', receiptId: accepted && !local ? receipt.id : null, status: nextStatus}}};"
       }
     }
   ],
@@ -513,11 +513,11 @@
         ]
       ]
     },
-    "Append Redacted Audit Evidence": {
+    "Record Operative Outcome": {
       "main": [
         [
           {
-            "node": "Link Evidence to Assistant Control",
+            "node": "Link Outcome to Assistant Control",
             "type": "main",
             "index": 0
           }
@@ -528,7 +528,7 @@
       "main": [
         [
           {
-            "node": "Append Redacted Audit Evidence",
+            "node": "Record Operative Outcome",
             "type": "main",
             "index": 0
           }

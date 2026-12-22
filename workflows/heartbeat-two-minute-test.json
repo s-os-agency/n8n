@@ -116,6 +116,57 @@
         1820,
         0
       ]
+    },
+    {
+      "name": "List workflows",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/'+$json.repo+'/actions/workflows?per_page=100' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000008",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "name": "Disabled workflows",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item,i)=>(item.json.workflows||[]).filter(w=>w.state==='disabled_inactivity').map(w=>({json:{repo:$('Repository scope').all()[i].json.repo,workflow:w.id}})));"
+      },
+      "id": "b238da28-5c9d-4a39-8d20-000000000009",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        220
+      ]
+    },
+    {
+      "name": "Re-enable disabled workflow",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://api.github.com/repos/'+$json.repo+'/actions/workflows/'+$json.workflow+'/enable' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "b238da28-5c9d-4a39-8d20-00000000000a",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        220
+      ]
     }
   ],
   "connections": {
@@ -135,6 +186,11 @@
         [
           {
             "node": "List scheduled failures",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List workflows",
             "type": "main",
             "index": 0
           }
@@ -179,6 +235,28 @@
         [
           {
             "node": "Recover failed jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List workflows": {
+      "main": [
+        [
+          {
+            "node": "Disabled workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disabled workflows": {
+      "main": [
+        [
+          {
+            "node": "Re-enable disabled workflow",
             "type": "main",
             "index": 0
           }
