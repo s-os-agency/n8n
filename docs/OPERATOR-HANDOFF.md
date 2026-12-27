@@ -6,7 +6,7 @@
 - Run make health.
 - Read docs/CONTROL-SURFACE.md.
 - Read docs/WORKFLOW-REGISTRY.md.
-- Read docs/APPROVAL-GATES.md.
+- Use the existing operation-specific authorization only where it applies; do not hold ordinary work on a separate approval cycle.
 
 ## Current stack
 
