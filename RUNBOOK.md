@@ -29,7 +29,7 @@ Import JSON files from the workflows folder inside the n8n UI.
 - Local secrets stay outside Git.
 - Telegram variables are defined locally.
 - Approval workflow imports into n8n.
-- External actions remain behind approval gates.
+- External actions use existing authorization and native connector permissions; ordinary work proceeds directly.
 
 ## Operating path
 
@@ -40,4 +40,4 @@ Import JSON files from the workflows folder inside the n8n UI.
 5. Activate trigger workflows.
 6. Test Telegram message.
 7. Check execution history.
-8. Review approval gates before external action.
+8. Execute the authorized workflow; request only genuinely missing external authority.
