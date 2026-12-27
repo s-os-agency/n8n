@@ -47,7 +47,7 @@ http://localhost:5678
 - Do not commit real secrets.
 - Keep `.env` local only.
 - Import workflows only after JSON validation passes.
-- Any external email, payment, publishing, or client commitment requires an explicit approval gate.
+- External email, payments, publishing and client commitments follow the owner's actual authorization. If already authorized, execute without another approval record; continue internal work independently.
 - Keep workflow files in Git so changes are reviewable.
 
 ## Next Build Targets
