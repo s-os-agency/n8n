@@ -6,7 +6,7 @@
 - Verify PostgreSQL container health
 - Verify Redis container health
 - Review failed executions
-- Review approval queues
+- Resolve genuine external decisions and continue independent execution
 - Review Telegram delivery failures
 
 ## Backup
@@ -18,7 +18,7 @@
 ## Governance
 
 - Never commit secrets
-- Use approval gates before external actions
+- Use existing authorization for external actions; no duplicate approval requests for already authorized work.
 - Keep workflows versioned in Git
 
 ## Recovery
