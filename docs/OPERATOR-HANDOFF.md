@@ -17,7 +17,7 @@
 - Workflow validation helpers.
 - Placeholder check.
 
-## Actions needing approval first
+## External actions requiring actual authorization
 
 - External email.
 - Payment request.
@@ -32,6 +32,6 @@ Date:
 Operator:
 Runtime status:
 Workflow status:
-Pending approvals:
+Unresolved external decisions (ordinary work continues):
 Risks:
 Next action:
