@@ -46,7 +46,7 @@ add paid services or expand endpoint permissions.
 The main S-OS JSON gateway resolves routes without executing them. That template
 alone cannot pass. The executor/adapter must validate approval references and
 durably deduplicate idempotency_key before effects; replay after lost write-back
-must return the same effect receipt. Do not claim a server-side lease/dedup gate
+must return the same effect receipt. Do not claim a server-side lease/dedup mechanism
 from this workflow's cooldowns.
 
 HTTP 2xx alone is insufficient. Executor response contract:
@@ -95,7 +95,7 @@ the eight audit cells. There are no automatic transport retries.
    OUTS-83 and the canonical sheet row. On failure, keep NOT ACTIVE and deactivate
    the acceptance schedule.
 7. Keep the synthetic allowlist while observing the next scheduled run required
-   by the current sheet gate. Broader operation is a separate readiness step;
+   by the current sheet's configured scope. Other independent authorized work may proceed;
    clearing the allowlist must not silently authorize live project actions.
 
 Recovery: deactivate acceptance, retain receipts and volumes, reconcile effects
