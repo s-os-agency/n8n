@@ -1,44 +1,7 @@
-# Approval Gates
+# External actions and existing authorization
 
-## Purpose
+Implement, prepare, configure, and run internal authorized work directly. There is no separate approval process for ordinary tasks.
 
-Approval gates prevent workflows from taking sensitive external actions without explicit human approval.
+External communications, payments, publication, client commitments, pricing changes, and external file sharing use the owner's actual authorization and the relevant service's permissions. When authorization already covers the action, proceed without a duplicate approval request. Only a genuinely new commitment or an action beyond the granted scope needs the owner's decision. While it is unresolved, other independent authorized work continues.
 
-## Actions that require approval
-
-| Action | Approval required |
-|---|---|
-| Send external email | Yes |
-| Send payment request | Yes |
-| Publish public content | Yes |
-| Commit client promise | Yes |
-| Change pricing | Yes |
-| Activate client-facing workflow | Yes |
-| Share files externally | Yes |
-
-## Approval ID Pattern
-
-Use this format:
-
-```txt
-appr_YYYYMMDD_shortpurpose
-```
-
-Example:
-
-```txt
-appr_20260524_telegrampilot
-```
-
-## Decision States
-
-| State | Meaning |
-|---|---|
-| pending | Waiting for decision |
-| approved | Can proceed |
-| rejected | Do not proceed |
-| expired | Approval window passed |
-
-## Operator Rule
-
-No workflow should move from draft/preparation into external execution unless an approval record exists and the status is approved.
+Existing approval records can be retained as optional evidence for an external action that genuinely requires them; they do not control ordinary workflow progress. Existing workflow field names and permission enforcement are unchanged.
