@@ -1,0 +1,376 @@
+{
+  "name": "Omni Trial — Request to Slack and GitHub",
+  "active": false,
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Omni trial request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "omni-trial",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni scoped intake auth"
+        }
+      }
+    },
+    {
+      "id": "validate",
+      "name": "Validate and correlate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const body=$json.body||$json;const kind=String(body.request_kind||'');const kinds=new Set(['smoke','arithmetic','arabic','route','summary','extract']);if(!kinds.has(kind))throw new Error('Unsupported synthetic trial');const rid=String(body.request_id||'');if(!/^[A-Za-z0-9-]{1,64}$/.test(rid))throw new Error('A unique non-sensitive request_id is required');return [{json:{request_kind:kind,request_id:rid,received_at:new Date().toISOString(),channel_id:$env.OMNI_TRIAL_SLACK_CHANNEL_ID}}];"
+      }
+    },
+    {
+      "id": "notify",
+      "name": "Post request to Omni Trial",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({channel:$json.channel_id,text:'OMNI REQUEST • '+$json.request_id+' • '+$json.request_kind+' • dispatcher: n8n (do not dispatch again) • received '+$json.received_at}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni trial Slack"
+        }
+      }
+    },
+    {
+      "id": "verify",
+      "name": "Verify Slack receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if($json.ok!==true||!$json.ts)throw new Error('Slack intake notification not confirmed');return [{json:{...$('Validate and correlate').first().json,thread_ts:$json.ts}}];"
+      }
+    },
+    {
+      "id": "guard",
+      "name": "Read active and recent Omni runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.github.com/repos/s-os-agency/s-models/actions/workflows/omni-on-demand.yml/runs?per_page=50",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni scoped GitHub"
+        }
+      }
+    },
+    {
+      "id": "dedup",
+      "name": "Prevent duplicate or concurrent dispatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const q=$('Verify Slack receipt').first().json;const runs=$json.workflow_runs;if(!Array.isArray(runs))throw new Error('Run list unavailable');if(runs.some(x=>String(x.display_title||'').endsWith(' · '+q.request_id)))throw new Error('Duplicate request_id; inspect that existing run');if(runs.some(x=>['queued','in_progress','waiting','requested','pending'].includes(x.status)))throw new Error('Omni trial already running; retry this request after it completes');return [{json:q}];"
+      }
+    },
+    {
+      "id": "dispatch",
+      "name": "Dispatch Omni runner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/s-os-agency/s-models/actions/workflows/omni-on-demand.yml/dispatches",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ref:'main',inputs:{request_kind:$json.request_kind,request_id:$json.request_id}}) }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni scoped GitHub"
+        }
+      }
+    },
+    {
+      "id": "confirm",
+      "name": "Confirm GitHub accepted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if(![200,201,204].includes(Number($json.statusCode)))throw new Error('Dispatch acceptance not verified; do not blindly retry');return [{json:$('Verify Slack receipt').first().json}];"
+      }
+    },
+    {
+      "id": "wait",
+      "name": "Allow runner to finish",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "amount": 75,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "find",
+      "name": "Locate correlated Omni run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.github.com/repos/s-os-agency/s-models/actions/workflows/omni-on-demand.yml/runs?per_page=50",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni scoped GitHub"
+        }
+      }
+    },
+    {
+      "id": "match",
+      "name": "Build real run receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const q=$('Verify Slack receipt').first().json;const r=($json.workflow_runs||[]).find(v=>String(v.display_title||'').endsWith(' · '+q.request_id));return [{json:{...q,run_id:r?.id||null,status:r?.status||'not_yet_visible',conclusion:r?.conclusion||null,link:r?.html_url||'https://github.com/s-os-agency/s-models/actions/workflows/omni-on-demand.yml',elapsed_seconds:(Date.now()-Date.parse(q.received_at))/1000}}];"
+      }
+    },
+    {
+      "id": "report",
+      "name": "Post correlated run update",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1840,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({channel:$json.channel_id,thread_ts:$json.thread_ts,text:'OMNI RUN • '+$json.request_id+' • Run '+($json.run_id||'pending')+' • '+$json.status+' / '+($json.conclusion||'awaiting result')+' • elapsed '+Math.round($json.elapsed_seconds)+' s • '+$json.link+'. Actual answers/timings in the GitHub receipt; no inferred success.'}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Omni trial Slack"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Omni trial request": {
+      "main": [
+        [
+          {
+            "node": "Validate and correlate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and correlate": {
+      "main": [
+        [
+          {
+            "node": "Post request to Omni Trial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post request to Omni Trial": {
+      "main": [
+        [
+          {
+            "node": "Verify Slack receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Slack receipt": {
+      "main": [
+        [
+          {
+            "node": "Read active and recent Omni runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read active and recent Omni runs": {
+      "main": [
+        [
+          {
+            "node": "Prevent duplicate or concurrent dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prevent duplicate or concurrent dispatch": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Omni runner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Omni runner": {
+      "main": [
+        [
+          {
+            "node": "Confirm GitHub accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm GitHub accepted": {
+      "main": [
+        [
+          {
+            "node": "Allow runner to finish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allow runner to finish": {
+      "main": [
+        [
+          {
+            "node": "Locate correlated Omni run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Locate correlated Omni run": {
+      "main": [
+        [
+          {
+            "node": "Build real run receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build real run receipt": {
+      "main": [
+        [
+          {
+            "node": "Post correlated run update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 180,
+    "saveManualExecutions": true
+  }
+}
