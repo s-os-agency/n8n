@@ -1,3 +1,5 @@
+[**Open the repository’s MotionSites showcase ↗**](./showcase.html)
+
 # n8n Operating Stack
 
 Version policy: all n8n and runner images use the explicit pin in
