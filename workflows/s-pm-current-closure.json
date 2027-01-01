@@ -1,0 +1,182 @@
+{
+  "name": "S/PM · Current Task Closure",
+  "nodes": [
+    {
+      "id": "manual-trigger",
+      "name": "Manual Reconcile",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -660,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "hourly",
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -660,
+        -180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "read",
+      "name": "Read Existing Closure Queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -420,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.ASSISTANT_CONTROL_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.SPM_CLOSURE_SHEET_TAB || 'S/PM · Current Closure' }}"
+        },
+        "options": {
+          "returnAllMatches": true
+        }
+      }
+    },
+    {
+      "id": "reconcile",
+      "name": "Continue Until Verified Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -180,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst rows = $input.all();\nconst configuredTask = null;\nconst seen = new Set();\nconst out = [];\nfor (let index = 0; index < rows.length; index++) {\n  const r = rows[index].json;\n  const id = String(r['Task ID'] || '').trim();\n  if (!id || (configuredTask && id !== configuredTask)) continue;\n  if (seen.has(id)) throw new Error('Duplicate Task ID in closure source: ' + id);\n  seen.add(id);\n  if (String(r.Release || '').toUpperCase() === 'YES') continue;\n  const verifiedAt = Date.parse(String(r['Verified At UTC'] || ''));\n  const receiptId = String(r['Receipt ID'] || '').trim();\n  const url = String(r['Receipt URL'] || '').trim();\n  const by = String(r['Verified By'] || '').trim();\n  // Verification must be recorded by an independent actual reviewer; this tracker\n  // does not infer verification from a URL or scheduler acceptance.\n  const receiptVerified = String(r.Verification || '').trim() === 'verified-delivery'\n    && String(r['Receipt Task ID'] || '').trim() === id\n    && /^[A-Za-z0-9._:-]{1,160}$/.test(receiptId)\n    && /^https:\\/\\//.test(url) && by.length > 0\n    && Number.isFinite(verifiedAt) && verifiedAt <= now\n    && String(r['Required Deliverable'] || '').trim().length > 0;\n  const dependent = String(r['Source State'] || '').toLowerCase() === 'dependent';\n  const release = !dependent && receiptVerified;\n  const previous = Date.parse(String(r['Next Review UTC'] || ''));\n  if (!release && Number.isFinite(previous) && now < previous) continue;\n  const state = dependent ? 'hold: dependent' : release ? 'delivered: verified receipt' : 'reconcile/continue: receipt outstanding';\n  out.push({pairedItem:{item:index},json:{\n    'Task ID':id, 'Tracker State':state, 'Last Tracker Check UTC':new Date(now).toISOString(),\n    'Next Review UTC':release?'':new Date(now+3600000).toISOString(), 'Release':release?'YES':'NO'\n  }});\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "update",
+      "name": "Write Current Tracker State",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        60,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_IN_N8N",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.ASSISTANT_CONTROL_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.SPM_CLOSURE_SHEET_TAB || 'S/PM · Current Closure' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Task ID": "={{ $json[\"Task ID\"] }}",
+            "Tracker State": "={{ $json[\"Tracker State\"] }}",
+            "Last Tracker Check UTC": "={{ $json[\"Last Tracker Check UTC\"] }}",
+            "Next Review UTC": "={{ $json[\"Next Review UTC\"] }}",
+            "Release": "={{ $json[\"Release\"] }}"
+          },
+          "matchingColumns": [
+            "Task ID"
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Reconcile": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Closure Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Closure Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Closure Queue": {
+      "main": [
+        [
+          {
+            "node": "Continue Until Verified Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue Until Verified Receipt": {
+      "main": [
+        [
+          {
+            "node": "Write Current Tracker State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "timezone": "Asia/Dubai"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
